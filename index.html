@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="theme-color" content="#1a0a00"/>
+<title>Papa Pompier 🔥</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+  --red:#C0392B;--red2:#E74C3C;--gold:#F39C12;--gold2:#F1C40F;
+  --navy:#1A2744;--cream:#FDF8F0;--dark:#1a0a00;
+}
+html{height:100%;touch-action:none}
+body{height:100%;overflow:hidden;background:#1a0a00;font-family:'Inter',sans-serif;touch-action:none;user-select:none}
+
+/* ── SCREENS ── */
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:10;transition:opacity .35s}
+.screen.hidden{opacity:0;pointer-events:none}
+
+/* START */
+#start-screen{background:var(--dark)}
+#start-screen h1{font-family:'Playfair Display',serif;font-size:clamp(2rem,10vw,4.5rem);font-weight:900;color:#fff;text-align:center;line-height:1.1;margin-bottom:.4rem}
+#start-screen h1 span{color:var(--gold2)}
+#start-screen p{color:rgba(255,255,255,.6);text-align:center;font-size:clamp(.85rem,3.5vw,1rem);max-width:34ch;line-height:1.6;margin-bottom:1.8rem;padding:0 1rem}
+.helmet{font-size:clamp(3.5rem,12vw,5rem);margin-bottom:.8rem;animation:bounce2 1.4s ease-in-out infinite}
+@keyframes bounce2{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
+.btn{display:inline-block;background:var(--red);color:#fff;font-family:'Inter',sans-serif;font-weight:700;font-size:clamp(.95rem,4vw,1.1rem);padding:.85rem 2.4rem;border:none;border-radius:50px;cursor:pointer;box-shadow:0 4px 20px rgba(192,57,43,.5);transition:transform .12s,box-shadow .12s;touch-action:manipulation}
+.btn:active{transform:scale(.96)}
+.btn.gold{background:var(--gold);box-shadow:0 4px 20px rgba(243,156,18,.5)}
+.controls-hint{margin-top:1.2rem;color:rgba(255,255,255,.3);font-size:.75rem;text-align:center;line-height:2;padding:0 1rem}
+
+/* LEVEL BANNER */
+#level-banner{background:var(--dark);z-index:20}
+#level-banner .big{font-family:'Playfair Display',serif;font-size:clamp(2rem,10vw,5rem);color:#fff;font-weight:900;text-align:center}
+#level-banner .big span{color:var(--gold2)}
+#level-banner .sub{color:rgba(255,255,255,.55);font-size:clamp(.9rem,3.5vw,1rem);margin-top:.6rem;text-align:center;padding:0 1rem}
+
+/* HUD */
+#hud{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;padding:.45rem 1rem;background:rgba(0,0,0,.8);backdrop-filter:blur(6px);z-index:5;pointer-events:none}
+#hud.hidden{display:none}
+.hud-level{color:var(--gold2);font-weight:700;font-size:clamp(.78rem,3.5vw,.95rem)}
+.hud-lives{color:#fff;font-size:clamp(.85rem,3.5vw,1rem);letter-spacing:.1rem}
+.hud-timer{color:var(--red2);font-weight:700;font-size:clamp(.78rem,3.5vw,.95rem);font-variant-numeric:tabular-nums}
+
+/* CANVAS */
+#game-wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#1a0a00}
+#game-wrap.hidden{display:none}
+canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+
+/* FLASH overlay */
+#flash{position:fixed;inset:0;pointer-events:none;z-index:15;opacity:0;transition:opacity .08s}
+
+/* DEATH */
+#death-screen{background:rgba(0,0,0,.9);z-index:18}
+#death-screen h2{font-family:'Playfair Display',serif;font-size:clamp(1.6rem,7vw,3rem);color:var(--red2);font-weight:900;text-align:center;margin-bottom:.6rem}
+#death-screen p{color:rgba(255,255,255,.6);text-align:center;margin-bottom:1.6rem;font-size:clamp(.85rem,3.5vw,1rem);padding:0 1.5rem}
+.death-emoji{font-size:clamp(2.5rem,10vw,4rem);margin-bottom:.8rem;animation:shake .4s ease-in-out}
+@keyframes shake{0%,100%{transform:rotate(0)}20%{transform:rotate(-15deg)}40%{transform:rotate(12deg)}60%{transform:rotate(-8deg)}80%{transform:rotate(5deg)}}
+
+/* PARTICLES canvas */
+#particles{position:fixed;inset:0;pointer-events:none;z-index:12}
+
+/* SWIPE zones (invisible) */
+#swipe-zone{position:fixed;bottom:0;left:0;right:0;height:45%;z-index:6;display:none}
+
+/* TOUCH PAD */
+#touch-pad{
+  position:fixed;bottom:env(safe-area-inset-bottom, 12px);
+  left:50%;transform:translateX(-50%);
+  display:none;flex-direction:column;align-items:center;gap:5px;z-index:7;
+  padding-bottom:8px
+}
+.tbtn{
+  width:clamp(52px,14vw,64px);height:clamp(52px,14vw,64px);
+  border:none;border-radius:14px;
+  background:rgba(255,255,255,.14);backdrop-filter:blur(6px);
+  font-size:clamp(1.3rem,5vw,1.6rem);cursor:pointer;
+  touch-action:manipulation;transition:background .08s,transform .08s;
+  border:1px solid rgba(255,255,255,.1)
+}
+.tbtn:active{background:rgba(255,200,0,.35);transform:scale(.92)}
+.tbtn-row{display:flex;gap:5px}
+
+/* VICTORY */
+#victory-screen{background:var(--navy);overflow-y:auto;flex-direction:column;padding:0;justify-content:flex-start;z-index:10}
+#victory-screen.hidden{display:none}
+.vic-hero{background:var(--navy);min-height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2rem 1.5rem;position:relative;overflow:hidden}
+.vic-hero::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 60% 40%,rgba(212,168,83,.18) 0%,transparent 65%);pointer-events:none}
+.vic-tag{font-size:.7rem;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:var(--gold);margin-bottom:.8rem}
+.vic-h1{font-family:'Playfair Display',serif;font-size:clamp(2.4rem,9vw,6rem);font-weight:900;color:#fff;text-align:center;line-height:1.08;margin-bottom:.4rem}
+.vic-h1 span{color:var(--gold);font-style:italic}
+.vic-sub{color:rgba(255,255,255,.6);font-size:clamp(.9rem,3.5vw,1.1rem);font-weight:300;text-align:center;max-width:36ch;margin:1rem auto 2rem;line-height:1.65}
+.vic-badge{font-size:clamp(3rem,12vw,5rem);margin-bottom:.8rem;animation:bounce2 1.4s ease-in-out infinite}
+.reasons-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:1.2rem;max-width:900px;margin:2rem auto 0;padding:0 1rem}
+.reason-card{background:rgba(255,255,255,.05);border:1px solid rgba(212,168,83,.15);border-radius:14px;padding:1.5rem 1.4rem;transition:border-color .2s}
+.reason-icon{font-size:1.8rem;margin-bottom:.6rem}
+.reason-card h3{font-family:'Playfair Display',serif;font-size:1.1rem;font-weight:700;color:var(--gold);margin-bottom:.4rem}
+.reason-card p{color:rgba(255,255,255,.65);font-size:.88rem;line-height:1.6}
+.vic-section{padding:3.5rem 1rem;background:var(--navy)}
+.vic-section.alt{background:#F5EFE4}
+.vic-section.alt h2,.vic-section.alt .section-label{color:var(--navy)!important}
+.vic-section.alt p{color:#7A6A55}
+.section-label{display:inline-block;font-size:.65rem;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:var(--gold);border-bottom:2px solid var(--gold);padding-bottom:.18rem;margin-bottom:1rem}
+.center{text-align:center}
+.vic-section h2{font-family:'Playfair Display',serif;font-size:clamp(1.6rem,5vw,2.8rem);font-weight:700;line-height:1.18;margin-bottom:.8rem;color:#fff}
+.letter-wrap{max-width:660px;margin:0 auto;padding:0 .5rem}
+.letter{background:#fff;border-radius:16px;padding:2rem 1.8rem;box-shadow:0 16px 50px rgba(26,39,68,.12);position:relative;line-height:1.75;font-size:clamp(.9rem,3.5vw,1rem);color:#2C2416}
+.letter::before{content:'"';font-family:'Playfair Display',serif;font-size:6rem;color:var(--gold);opacity:.15;position:absolute;top:-1rem;left:1rem;line-height:1;pointer-events:none}
+.letter-sig{margin-top:1.5rem;font-family:'Playfair Display',serif;font-style:italic;font-size:1.2rem;color:#8B5E3C}
+.ideas-list{max-width:800px;margin:2rem auto 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:1rem;padding:0 .5rem}
+.idea-pill{background:#fff;border-radius:12px;padding:1.2rem;display:flex;align-items:flex-start;gap:.8rem;box-shadow:0 2px 10px rgba(0,0,0,.06)}
+.idea-pill .ico{font-size:1.7rem;flex-shrink:0}
+.idea-pill strong{display:block;font-weight:600;font-size:.9rem;margin-bottom:.2rem;color:#1A2744}
+.idea-pill span{font-size:.8rem;color:#7A6A55;line-height:1.5}
+.vic-footer{background:#0E1729;color:rgba(255,255,255,.4);text-align:center;padding:2rem 1rem;font-size:.8rem}
+.vic-footer span{color:var(--gold)}
+
+/* ambient flames */
+.flames{position:fixed;bottom:0;left:0;right:0;height:70px;pointer-events:none;z-index:0;overflow:hidden}
+.flame{position:absolute;bottom:0;border-radius:50% 50% 30% 30%;animation:flameUp linear infinite;opacity:.65}
+@keyframes flameUp{0%{transform:scaleY(1) translateY(0);opacity:.65}50%{transform:scaleY(1.15) translateY(-8px);opacity:.85}100%{transform:scaleY(.9) translateY(-3px);opacity:.4}}
+
+/* screen shake */
+@keyframes screenShake{0%,100%{transform:translate(0,0)}15%{transform:translate(-6px,3px)}30%{transform:translate(5px,-4px)}45%{transform:translate(-4px,5px)}60%{transform:translate(6px,-2px)}75%{transform:translate(-3px,4px)}90%{transform:translate(4px,-3px)}}
+.shake{animation:screenShake .45s ease-in-out}
+</style>
+</head>
+<body>
+
+<div class="flames" id="flames"></div>
+<canvas id="particles"></canvas>
+<div id="flash"></div>
+
+<!-- START -->
+<div class="screen" id="start-screen">
+  <div class="helmet">🚒</div>
+  <h1>Papa <span>Pompier</span></h1>
+  <p>Papa doit traverser le labyrinthe en feu !<br>⚠️ Toucher un mur = retour au départ du niveau.<br>3 niveaux, 3 vies.</p>
+  <button class="btn gold" onclick="startGame()">🔥 Jouer !</button>
+  <div class="controls-hint">⬆️⬇️⬅️➡️ · ZQSD · Swipe · Boutons</div>
+</div>
+
+<!-- LEVEL BANNER -->
+<div class="screen hidden" id="level-banner">
+  <div class="big" id="banner-text">Niveau <span>1</span></div>
+  <div class="sub" id="banner-sub">Trouve la sortie !</div>
+</div>
+
+<!-- HUD -->
+<div id="hud" class="hidden">
+  <span class="hud-level" id="hud-level">Niveau 1</span>
+  <span class="hud-lives" id="hud-lives">🔥🔥🔥</span>
+  <span class="hud-timer" id="hud-timer">⏱ 0s</span>
+</div>
+
+<!-- GAME -->
+<div id="game-wrap" class="hidden">
+  <canvas id="canvas"></canvas>
+</div>
+
+<!-- TOUCH PAD -->
+<div id="touch-pad">
+  <button class="tbtn" id="btn-up">⬆️</button>
+  <div class="tbtn-row">
+    <button class="tbtn" id="btn-left">⬅️</button>
+    <button class="tbtn" id="btn-down">⬇️</button>
+    <button class="tbtn" id="btn-right">➡️</button>
+  </div>
+</div>
+
+<!-- DEATH -->
+<div class="screen hidden" id="death-screen">
+  <div class="death-emoji" id="death-emoji">💥</div>
+  <h2 id="death-title">Aïe !</h2>
+  <p id="death-msg">Papa a touché un mur !</p>
+  <button class="btn" onclick="restartLevel()">🔄 Réessayer</button>
+</div>
+
+<!-- GAME OVER -->
+<div class="screen hidden" id="gameover-screen" style="background:rgba(0,0,0,.95);z-index:19">
+  <div style="font-size:clamp(2.5rem,10vw,4rem);margin-bottom:.8rem">💀</div>
+  <h2 style="font-family:'Playfair Display',serif;font-size:clamp(1.6rem,7vw,3rem);color:#E74C3C;text-align:center;margin-bottom:.6rem">Game Over !</h2>
+  <p style="color:rgba(255,255,255,.6);text-align:center;margin-bottom:1.6rem;font-size:clamp(.85rem,3.5vw,1rem);padding:0 1.5rem">Papa a épuisé toutes ses vies... La famille attend encore.</p>
+  <button class="btn gold" onclick="startGame()">🔥 Recommencer</button>
+</div>
+
+<!-- VICTORY -->
+<div class="screen hidden" id="victory-screen">
+  <div class="vic-hero">
+    <div class="vic-badge">🏆</div>
+    <p class="vic-tag">3 niveaux terminés !</p>
+    <h1 class="vic-h1">Bonne Fête,<br/><span>Papa !</span></h1>
+    <p class="vic-sub">À celui qui traverse même les labyrinthes en feu pour nous — aujourd'hui c'est ton jour.</p>
+    <button class="btn gold" onclick="restartAll()" style="margin-bottom:1rem">🔥 Rejouer</button>
+  </div>
+  <section class="vic-section center">
+    <p class="section-label">Parce que…</p>
+    <h2>Pourquoi on t'aime, Papa</h2>
+    <div class="reasons-grid">
+      <div class="reason-card"><div class="reason-icon">🚒</div><h3>Notre pompier</h3><p>Il éteint tous nos incendies, petits et grands, sans jamais se plaindre.</p></div>
+      <div class="reason-card"><div class="reason-icon">🔧</div><h3>Le roi du bricolage</h3><p>Même quand ça finit par un deuxième trou dans le mur, tu trouves toujours une solution.</p></div>
+      <div class="reason-card"><div class="reason-icon">🛡️</div><h3>Notre super-héros</h3><p>Sans cape, sans costume, mais toujours là quand on a besoin de toi.</p></div>
+      <div class="reason-card"><div class="reason-icon">😂</div><h3>Le roi des blagues</h3><p>Elles font lever les yeux au ciel, mais on les répète en secret depuis des années.</p></div>
+      <div class="reason-card"><div class="reason-icon">🍖</div><h3>Maître du BBQ</h3><p>Tablier, pince, regard concentré. Le moment le plus solennel de l'été.</p></div>
+      <div class="reason-card"><div class="reason-icon">💛</div><h3>Un cœur en or</h3><p>Derrière l'air sérieux, une tendresse immense qui ne s'explique pas, elle se ressent.</p></div>
+    </div>
+  </section>
+  <section class="vic-section">
+    <div class="letter-wrap">
+      <div class="center" style="margin-bottom:2rem"><p class="section-label">Avec tout mon amour</p><h2>Une lettre pour toi</h2></div>
+      <div class="letter">
+        <p>Papa,</p><br/>
+        <p>Il y a des mots qu'on dit trop rarement, pas parce qu'ils ne sont pas vrais, mais parce qu'ils semblent trop grands pour tenir dans une phrase. Alors aujourd'hui, je prends le temps de les écrire.</p><br/>
+        <p>Merci pour les matins où tu t'es levé avant tout le monde. Merci pour les soirs où tu as attendu sans rien dire. Merci pour les leçons que tu m'as données sans même savoir que tu les donnais — juste en étant toi, debout, patient, présent.</p><br/>
+        <p>Tu m'as appris que l'amour ressemble parfois à un trajet en voiture silencieux, à une main posée sur l'épaule, à un repas cuisiné pour quelqu'un qu'on aime.</p><br/>
+        <p>Aujourd'hui, tout ce que je suis, c'est un peu grâce à toi.</p>
+        <div class="letter-sig">Avec tout mon amour ❤️</div>
+      </div>
+    </div>
+  </section>
+  <section class="vic-section alt center">
+    <p class="section-label">Des idées</p>
+    <h2>Comment lui faire plaisir</h2>
+    <div class="ideas-list">
+      <div class="idea-pill"><div class="ico">🍽️</div><div><strong>Repas en famille</strong><span>Son plat préféré, préparé avec amour.</span></div></div>
+      <div class="idea-pill"><div class="ico">📸</div><div><strong>Album photo</strong><span>Vos meilleurs souvenirs imprimés.</span></div></div>
+      <div class="idea-pill"><div class="ico">🎮</div><div><strong>Activité à deux</strong><span>Karting, golf, ciné — rien que pour lui.</span></div></div>
+      <div class="idea-pill"><div class="ico">✉️</div><div><strong>Lettre manuscrite</strong><span>Simple, sincère, intemporelle.</span></div></div>
+      <div class="idea-pill"><div class="ico">🍷</div><div><strong>Dégustation</strong><span>Vin, whisky ou café de qualité.</span></div></div>
+      <div class="idea-pill"><div class="ico">🛁</div><div><strong>Journée pour lui</strong><span>Zéro responsabilité, canapé total.</span></div></div>
+    </div>
+  </section>
+  <footer class="vic-footer">Fait avec <span>❤️</span> pour tous les papas pompiers · Bonne Fête des Pères !</footer>
+</div>
+
+<script>
+// ══ AMBIENT FLAMES ══
+(()=>{
+  const c=document.getElementById('flames');
+  const cols=['#ff4500','#ff6a00','#ff8c00','#ffd700','#ff3300'];
+  for(let i=0;i<24;i++){
+    const f=document.createElement('div');f.className='flame';
+    const s=18+Math.random()*38;
+    f.style.cssText=`width:${s}px;height:${s*1.6}px;left:${Math.random()*100}%;background:${cols[i%cols.length]};animation-duration:${.5+Math.random()*.9}s;animation-delay:${Math.random()*1.2}s`;
+    c.appendChild(f);
+  }
+})();
+
+// ══ PARTICLE SYSTEM ══
+const pCanvas=document.getElementById('particles');
+const pCtx=pCanvas.getContext('2d');
+let particles=[];
+function resizeParticles(){pCanvas.width=window.innerWidth;pCanvas.height=window.innerHeight;}
+resizeParticles();
+window.addEventListener('resize',resizeParticles);
+
+function spawnParticles(x,y,type){
+  // type: 'hit' = red sparks, 'step' = small ember, 'win' = gold stars
+  const count=type==='hit'?22:type==='win'?30:4;
+  const cols=type==='win'?['#FFD700','#FFF','#F1C40F','#fff689']:['#ff4500','#ff8c00','#ffd700','#ff2200'];
+  for(let i=0;i<count;i++){
+    const angle=Math.random()*Math.PI*2;
+    const speed=(type==='hit'?3:type==='win'?5:1.5)+Math.random()*(type==='hit'?5:3);
+    particles.push({
+      x,y,
+      vx:Math.cos(angle)*speed,
+      vy:Math.sin(angle)*speed-(type==='win'?3:0),
+      life:1,
+      decay:type==='hit'?.04:type==='win'?.025:.08,
+      size:(type==='hit'?4:type==='win'?6:2)+Math.random()*4,
+      col:cols[Math.floor(Math.random()*cols.length)],
+      gravity:type==='win'?.05:.12
+    });
+  }
+}
+
+function updateParticles(){
+  pCtx.clearRect(0,0,pCanvas.width,pCanvas.height);
+  particles=particles.filter(p=>p.life>0);
+  for(const p of particles){
+    p.x+=p.vx; p.y+=p.vy; p.vy+=p.gravity;
+    p.vx*=.97; p.life-=p.decay;
+    pCtx.globalAlpha=Math.max(0,p.life);
+    pCtx.fillStyle=p.col;
+    pCtx.beginPath();
+    pCtx.arc(p.x,p.y,p.size*p.life,0,Math.PI*2);
+    pCtx.fill();
+  }
+  pCtx.globalAlpha=1;
+}
+setInterval(updateParticles,16);
+
+// ══ FLASH EFFECT ══
+const flashEl=document.getElementById('flash');
+function flashScreen(col){
+  flashEl.style.background=col;
+  flashEl.style.opacity='1';
+  setTimeout(()=>flashEl.style.opacity='0',80);
+}
+
+// ══ SCREEN SHAKE ══
+function doShake(){
+  document.body.classList.remove('shake');
+  void document.body.offsetWidth;
+  document.body.classList.add('shake');
+  setTimeout(()=>document.body.classList.remove('shake'),450);
+}
+
+// ══ LEVELS ══
+const LEVELS=[
+  {cols:13,rows:13,data:[
+    [1,1,1,1,1,1,1,1,1,1,1,1,1],
+    [1,0,0,0,1,0,0,0,1,0,0,0,1],
+    [1,0,1,0,0,0,1,0,1,0,1,0,1],
+    [1,0,1,1,1,0,1,0,0,0,1,0,1],
+    [1,0,0,0,1,0,1,1,1,1,1,0,1],
+    [1,1,1,0,1,0,0,0,0,0,0,0,1],
+    [1,0,0,0,0,0,1,1,1,1,1,0,1],
+    [1,0,1,1,1,0,1,0,0,0,1,0,1],
+    [1,0,1,0,0,0,0,0,1,0,0,0,1],
+    [1,0,1,0,1,1,1,1,1,0,1,1,1],
+    [1,0,0,0,0,0,0,0,1,0,0,0,1],
+    [1,1,1,1,1,1,1,0,1,1,1,0,1],
+    [1,1,1,1,1,1,1,1,1,1,1,1,1],
+  ],start:{r:1,c:1},exit:{r:11,c:11}},
+  {cols:15,rows:15,data:[
+    [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+    [1,0,0,0,0,0,1,0,0,0,1,0,0,0,1],
+    [1,0,1,1,1,0,1,0,1,0,1,0,1,0,1],
+    [1,0,0,0,1,0,0,0,1,0,0,0,1,0,1],
+    [1,1,1,0,1,1,1,0,1,1,1,0,1,0,1],
+    [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+    [1,0,1,1,1,0,1,1,1,0,1,1,1,0,1],
+    [1,0,1,0,0,0,0,0,0,0,1,0,0,0,1],
+    [1,0,1,0,1,1,1,1,1,0,1,0,1,0,1],
+    [1,0,0,0,1,0,0,0,1,0,0,0,1,0,1],
+    [1,1,1,0,1,0,1,0,0,0,1,1,1,0,1],
+    [1,0,0,0,0,0,1,1,1,0,0,0,0,0,1],
+    [1,0,1,1,1,0,0,0,1,1,1,0,1,0,1],
+    [1,0,0,0,1,0,1,0,0,0,0,0,1,0,1],
+    [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+  ],start:{r:1,c:1},exit:{r:13,c:13}},
+  {cols:17,rows:17,data:[
+    [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+    [1,0,0,0,1,0,0,0,1,0,0,0,0,0,0,0,1],
+    [1,0,1,0,1,0,1,0,1,0,1,1,1,1,1,0,1],
+    [1,0,1,0,0,0,1,0,0,0,0,0,0,0,1,0,1],
+    [1,0,1,1,1,0,1,1,1,1,1,1,1,0,1,0,1],
+    [1,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,1],
+    [1,1,1,0,1,0,1,1,1,0,1,0,1,1,1,0,1],
+    [1,0,0,0,1,0,1,0,0,0,1,0,0,0,0,0,1],
+    [1,0,1,1,1,0,1,0,1,1,1,1,1,1,1,0,1],
+    [1,0,1,0,0,0,0,0,1,0,0,0,0,0,1,0,1],
+    [1,0,1,0,1,1,1,0,1,0,1,1,1,0,1,0,1],
+    [1,0,0,0,1,0,0,0,1,0,1,0,0,0,1,0,1],
+    [1,1,1,0,1,0,1,1,1,0,1,0,1,1,1,0,1],
+    [1,0,0,0,0,0,1,0,0,0,0,0,1,0,0,0,1],
+    [1,0,1,1,1,1,1,0,1,1,1,0,1,0,1,0,1],
+    [1,0,0,0,0,0,0,0,0,0,1,0,0,0,1,0,1],
+    [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+  ],start:{r:1,c:1},exit:{r:15,c:15}},
+];
+
+// ══ GAME STATE ══
+let level=0,lives=3,playerR=0,playerC=0,elapsed=0,timerInt=null;
+let dead=false,levelComplete=false,lastMove=0;
+let hitCooldown=false; // prevents spam on wall
+let animFrameId=null;
+let flickerT=0;
+
+const canvas=document.getElementById('canvas');
+const ctx=canvas.getContext('2d');
+let POMPIER=null;
+
+// ── PIXEL ART HEAD ──
+function makePompierHead(size){
+  const oc=document.createElement('canvas');oc.width=size;oc.height=size;
+  const ox=oc.getContext('2d');
+  const s=size/16;
+  const p=(x,y,w,h,col)=>{ox.fillStyle=col;ox.fillRect(x*s,y*s,w*s,h*s)};
+  p(3,5,10,8,'#F4A96A');   // skin
+  p(5,7,2,2,'#222');p(9,7,2,2,'#222'); // eyes
+  p(5,7,1,1,'#fff');p(9,7,1,1,'#fff'); // eye shine
+  p(7,9,2,1,'#d07040');   // nose
+  p(5,10,6,1,'#6B3410');  // moustache top
+  p(4,11,3,1,'#6B3410');p(9,11,3,1,'#6B3410'); // moustache sides
+  p(6,12,4,1,'#c0605a');  // mouth
+  p(2,0,12,5,'#CC0000');  // helmet
+  p(1,3,14,3,'#CC0000');
+  p(0,5,16,2,'#990000');  // brim
+  p(2,3,12,1,'#F1C40F');  // yellow band
+  p(5,1,6,2,'rgba(255,255,255,0.28)'); // visor shine
+  p(1,7,2,3,'#F4A96A');p(13,7,2,3,'#F4A96A'); // ears
+  return oc;
+}
+
+// ── TILE SIZE ──
+const HUD_H=44;
+const PAD_BOTTOM=isMobile()?140:20; // space for touch pad
+function isMobile(){return/Android|iPhone|iPad|iPod|Touch/i.test(navigator.userAgent)||window.innerWidth<600}
+function getTileSize(){
+  const lvl=LEVELS[level];
+  const avW=window.innerWidth-8;
+  const avH=window.innerHeight-HUD_H-PAD_BOTTOM;
+  return Math.floor(Math.min(avW/lvl.cols,avH/lvl.rows));
+}
+
+// ── ANIMATED DRAW LOOP ──
+function gameLoop(){
+  if(!document.getElementById('game-wrap').classList.contains('hidden')){
+    flickerT+=.04;
+    drawFrame();
+  }
+  animFrameId=requestAnimationFrame(gameLoop);
+}
+
+function drawFrame(){
+  const lvl=LEVELS[level];
+  const T=getTileSize();
+  if(canvas.width!==lvl.cols*T){canvas.width=lvl.cols*T;}
+  if(canvas.height!==lvl.rows*T){canvas.height=lvl.rows*T;}
+
+  ctx.fillStyle='#120800';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+
+  for(let r=0;r<lvl.rows;r++){
+    for(let c=0;c<lvl.cols;c++){
+      const x=c*T,y=r*T;
+      if(lvl.data[r][c]===1){
+        // brick wall
+        const shade=0.85+0.15*Math.sin(flickerT+(r+c)*.4);
+        ctx.fillStyle=`rgb(${Math.floor(130*shade)},${Math.floor(5*shade)},${Math.floor(5*shade)})`;
+        ctx.fillRect(x,y,T,T);
+        ctx.fillStyle='rgba(0,0,0,0.35)';
+        ctx.fillRect(x,y,T-1,T-1);
+        // mortar lines
+        ctx.fillStyle='rgba(0,0,0,0.5)';
+        const bRow=r%2;
+        const offset=bRow?T/2:0;
+        if((c*T+offset)%T===0||true){
+          ctx.fillRect(x+(c%2===bRow?T/2:0),y,1,T/2);
+          ctx.fillRect(x,y+T/2,T,1);
+        }
+        // wall fire glow flicker
+        const g=Math.max(0,.15+.12*Math.sin(flickerT*2.1+r*1.3+c*.9));
+        ctx.fillStyle=`rgba(255,80,0,${g})`;
+        ctx.fillRect(x,y,T,T);
+      } else {
+        // floor — dark stone
+        ctx.fillStyle='#1e0d00';
+        ctx.fillRect(x,y,T,T);
+        ctx.fillStyle='rgba(60,20,0,0.5)';
+        ctx.fillRect(x+1,y+1,T-2,T-2);
+        // subtle ember glow on floor near walls
+        let nearWall=false;
+        if(r>0&&lvl.data[r-1][c])nearWall=true;
+        if(nearWall){const g2=.08+.05*Math.sin(flickerT+c);ctx.fillStyle=`rgba(255,60,0,${g2})`;ctx.fillRect(x,y,T,4);}
+      }
+      // exit
+      if(r===lvl.exit.r&&c===lvl.exit.c){
+        const pulse=.5+.5*Math.abs(Math.sin(flickerT*1.5));
+        ctx.fillStyle=`rgba(255,215,0,${0.3+pulse*.4})`;
+        ctx.fillRect(x,y,T,T);
+        ctx.font=`${T*.72}px serif`;
+        ctx.textAlign='center';ctx.textBaseline='middle';
+        ctx.fillText('🏁',x+T/2,y+T/2);
+      }
+    }
+  }
+
+  // player — with bounce animation
+  if(POMPIER){
+    const bob=dead?0:Math.sin(flickerT*4)*1.5;
+    ctx.save();
+    ctx.shadowColor='rgba(255,150,0,0.6)';
+    ctx.shadowBlur=T*.4;
+    ctx.drawImage(POMPIER,playerC*T,playerR*T+bob,T,T);
+    ctx.restore();
+    // step ember trail
+    if(Math.random()<.15&&!dead){
+      const rect=canvas.getBoundingClientRect();
+      const px=rect.left+playerC*T*rect.width/canvas.width+T/2*rect.width/canvas.width;
+      const py=rect.top+playerR*T*rect.height/canvas.height+T/2*rect.height/canvas.height;
+      spawnParticles(px,py,'step');
+    }
+  }
+
+  // red overlay while hit cooldown
+  if(hitCooldown){
+    ctx.fillStyle='rgba(255,0,0,0.18)';
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+  }
+}
+
+// ── MOVE ──
+function tryMove(dr,dc){
+  if(dead||levelComplete||hitCooldown)return;
+  const now=Date.now();
+  if(now-lastMove<isMobile()?90:100)return;
+  lastMove=now;
+
+  const lvl=LEVELS[level];
+  const nr=playerR+dr,nc=playerC+dc;
+
+  // out of bounds
+  if(nr<0||nr>=lvl.rows||nc<0||nc>=lvl.cols)return;
+
+  if(lvl.data[nr][nc]===1){
+    // WALL HIT — reset to start + lose life
+    onWallHit();
+    return;
+  }
+
+  playerR=nr;playerC=nc;
+
+  if(nr===lvl.exit.r&&nc===lvl.exit.c)onLevelComplete();
+}
+
+function onWallHit(){
+  if(hitCooldown)return;
+  hitCooldown=true;
+  lives--;
+  updateHUD();
+
+  // Effects
+  flashScreen('rgba(255,0,0,0.6)');
+  doShake();
+
+  // Particles at player position
+  const rect=canvas.getBoundingClientRect();
+  const T=getTileSize();
+  const px=rect.left+playerC*T*rect.width/canvas.width+T/2*rect.width/canvas.width;
+  const py=rect.top+playerR*T*rect.height/canvas.height+T/2*rect.height/canvas.height;
+  spawnParticles(px,py,'hit');
+
+  if(lives<=0){
+    // Game over
+    setTimeout(()=>{
+      clearInterval(timerInt);
+      dead=true;
+      hideGame();
+      showScreen('gameover-screen');
+    },300);
+    return;
+  }
+
+  // Reset player to start of current level
+  setTimeout(()=>{
+    const lvl=LEVELS[level];
+    playerR=lvl.start.r;playerC=lvl.start.c;
+    hitCooldown=false;
+  },600);
+}
+
+// ── KEYBOARD ──
+document.addEventListener('keydown',e=>{
+  const moves={'ArrowUp':[-1,0],'z':[-1,0],'Z':[-1,0],'ArrowDown':[1,0],'s':[1,0],'S':[1,0],'ArrowLeft':[0,-1],'q':[0,-1],'Q':[0,-1],'ArrowRight':[0,1],'d':[0,1],'D':[0,1]};
+  if(moves[e.key]){e.preventDefault();tryMove(...moves[e.key]);}
+});
+
+// ── TOUCH BUTTONS ──
+function addBtnListener(id,dr,dc){
+  const el=document.getElementById(id);
+  if(!el)return;
+  let interval=null;
+  const go=()=>tryMove(dr,dc);
+  el.addEventListener('touchstart',e=>{e.preventDefault();go();interval=setInterval(go,130);},{passive:false});
+  el.addEventListener('touchend',e=>{e.preventDefault();clearInterval(interval);},{passive:false});
+  el.addEventListener('touchcancel',()=>clearInterval(interval));
+  el.addEventListener('click',go);
+}
+addBtnListener('btn-up',-1,0);
+addBtnListener('btn-down',1,0);
+addBtnListener('btn-left',0,-1);
+addBtnListener('btn-right',0,1);
+
+// ── SWIPE ──
+let swipeStartX=0,swipeStartY=0;
+document.addEventListener('touchstart',e=>{
+  if(e.target.closest('#touch-pad')||e.target.closest('.btn'))return;
+  swipeStartX=e.touches[0].clientX;swipeStartY=e.touches[0].clientY;
+},{passive:true});
+document.addEventListener('touchend',e=>{
+  if(e.target.closest('#touch-pad')||e.target.closest('.btn'))return;
+  const dx=e.changedTouches[0].clientX-swipeStartX;
+  const dy=e.changedTouches[0].clientY-swipeStartY;
+  if(Math.abs(dx)<20&&Math.abs(dy)<20)return;
+  if(Math.abs(dx)>Math.abs(dy)){tryMove(0,dx>0?1:-1);}
+  else{tryMove(dy>0?1:-1,0);}
+},{passive:true});
+
+// ── SCREENS ──
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.add('hidden'));
+  if(id)document.getElementById(id).classList.remove('hidden');
+}
+function showGame(){
+  document.getElementById('game-wrap').classList.remove('hidden');
+  document.getElementById('hud').classList.remove('hidden');
+  document.getElementById('touch-pad').style.display='flex';
+}
+function hideGame(){
+  document.getElementById('game-wrap').classList.add('hidden');
+  document.getElementById('hud').classList.add('hidden');
+  document.getElementById('touch-pad').style.display='none';
+}
+
+function updateHUD(){
+  document.getElementById('hud-level').textContent=`Niveau ${level+1}`;
+  document.getElementById('hud-lives').textContent='🔥'.repeat(Math.max(0,lives));
+  document.getElementById('hud-timer').textContent=`⏱ ${elapsed}s`;
+}
+
+function startTimer(){clearInterval(timerInt);elapsed=0;timerInt=setInterval(()=>{elapsed++;updateHUD();},1000);}
+
+function loadLevel(){
+  dead=false;levelComplete=false;hitCooldown=false;
+  const lvl=LEVELS[level];
+  playerR=lvl.start.r;playerC=lvl.start.c;
+  POMPIER=makePompierHead(Math.max(16,getTileSize()*2));
+  updateHUD();startTimer();
+}
+
+function showBanner(html,sub,cb){
+  document.getElementById('banner-text').innerHTML=html;
+  document.getElementById('banner-sub').textContent=sub;
+  showScreen('level-banner');hideGame();
+  setTimeout(()=>{showScreen(null);showGame();cb();},2000);
+}
+
+function startGame(){
+  level=0;lives=3;
+  showBanner(`Niveau <span style="color:#F1C40F">1</span>`,'Trouve la sortie ! 🔥',loadLevel);
+}
+function restartLevel(){
+  showBanner(`Niveau <span style="color:#F1C40F">${level+1}</span>`,'Réessaie ! 💪',loadLevel);
+}
+
+function onLevelComplete(){
+  levelComplete=true;clearInterval(timerInt);
+  // Win particles
+  const rect=canvas.getBoundingClientRect();
+  const T=getTileSize();
+  const px=rect.left+playerC*T*rect.width/canvas.width+T/2*rect.width/canvas.width;
+  const py=rect.top+playerR*T*rect.height/canvas.height+T/2*rect.height/canvas.height;
+  spawnParticles(px,py,'win');
+  flashScreen('rgba(255,215,0,0.5)');
+
+  if(level===2){
+    setTimeout(()=>{hideGame();showScreen('victory-screen');document.getElementById('victory-screen').style.display='flex';},800);
+    return;
+  }
+  level++;
+  setTimeout(()=>{
+    const subs=['Ça se corse 🔥🔥','Dernier niveau ! Courage 🔥🔥🔥'];
+    showBanner(`Niveau <span style="color:#F1C40F">${level+1}</span>`,subs[level-1],loadLevel);
+  },900);
+}
+
+function restartAll(){document.getElementById('victory-screen').classList.add('hidden');startGame();}
+
+window.startGame=startGame;
+window.restartLevel=restartLevel;
+window.restartAll=restartAll;
+
+window.addEventListener('resize',()=>{
+  POMPIER=makePompierHead(Math.max(16,getTileSize()*2));
+});
+
+// Prevent default scroll on arrow keys + pinch zoom
+document.addEventListener('touchmove',e=>{if(e.target.closest('#game-wrap'))e.preventDefault();},{passive:false});
+
+// Start render loop
+gameLoop();
+</script>
+</body>
+</html>
